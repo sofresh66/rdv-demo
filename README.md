@@ -1,36 +1,182 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RDV Démo — guide de démarrage (Windows)
 
-## Getting Started
+Système de prise de rendez-vous en ligne avec rappels anti-no-show, pour un salon fictif (**Maison Camélia**).
+Tout tourne **gratuitement** : Supabase (plan Free) pour la base de données, votre PC pour le site.
+**Aucun SMS n'est envoyé** : ils sont simulés et visibles dans l'espace pro.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Étape 1 — Installer les outils (une seule fois)
+
+Ouvrez **PowerShell** (menu Démarrer → tapez « PowerShell »).
+
+```powershell
+# Node.js (fait tourner le site). Version 20.9 minimum.
+winget install OpenJS.NodeJS.LTS
+
+# Visual Studio Code (éditeur de code gratuit, recommandé)
+winget install Microsoft.VisualStudioCode
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Fermez puis rouvrez PowerShell**, puis vérifiez :
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+node -v   # doit afficher v20.9 ou plus (ex. v24.x)
+npm -v
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+> Si plus tard une commande affiche « l'exécution de scripts est désactivée sur ce système », tapez une fois :
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` puis répondez `O`.
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Étape 2 — Créer la base de données Supabase (gratuit)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Allez sur **supabase.com** → *Start your project* → créez un compte (GitHub ou e-mail).
+2. *New project* :
+   - Name : `rdv-demo`
+   - Database password : cliquez *Generate a password* et **gardez-le** dans un endroit sûr
+   - Region : **West EU (Paris)** (ou la région européenne la plus proche)
+   - Plan : **Free**
+   - Attendez 1 à 2 minutes que le projet soit prêt.
+3. Menu de gauche → **SQL Editor** → *New query* :
+   - Collez **tout** le fichier `supabase/01_schema.sql` → bouton **Run**.
+     Résultat attendu : `Success. No rows returned`.
+     (Si Supabase demande une confirmation pour une requête « destructive », validez : c'est normal.)
+   - *New query* à nouveau → collez **tout** `supabase/02_salon_demo.sql` → **Run** (confirmez si demandé).
+4. Vérification : menu **Table Editor** → la table `services` contient 7 prestations.
+5. Récupérez deux informations (à coller à l'étape 4) :
+   - **L'adresse du projet** (*Project URL*, de la forme `https://xxxxx.supabase.co`) : sur la page d'accueil du projet
+     ou dans *Project Settings* → *Data API*.
+   - **La clé secrète** : *Project Settings* → *API Keys* → section *Secret keys* (commence par `sb_secret_`).
+     Sur un ancien projet : la clé nommée `service_role`.
+     ⚠️ Cette clé donne tous les droits sur la base : ne la partagez jamais et ne la mettez jamais sur GitHub.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+> Plan Free : le projet se met en pause après environ une semaine sans activité. Pour le réveiller :
+> tableau de bord Supabase → *Restore project*.
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Étape 3 — Récupérer le code
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Option A (recommandée) : à partir du fichier `rdv-demo.zip`
+
+```powershell
+cd $HOME\Documents
+Expand-Archive -Path "$HOME\Downloads\rdv-demo.zip" -DestinationPath .
+cd rdv-demo
+npm install
+```
+
+### Option B : créer le projet et copier-coller les fichiers un par un
+
+```powershell
+cd $HOME\Documents
+npx create-next-app@16.5.3 rdv-demo --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --use-npm --yes
+cd rdv-demo
+npm install @supabase/supabase-js@2.120.1 zod@4.6.7 luxon@3.7.2 libphonenumber-js@1.13.19
+npm install -D @types/luxon@3.7.6
+Remove-Item public\*.svg
+code .
+```
+
+Puis, dans VS Code, créez chaque fichier du document `LIVRABLE.md` (section « Code de tous les fichiers ») :
+clic droit dans l'explorateur → *Nouveau fichier* → tapez le chemin complet, par exemple
+`src/app/rdv/[token]/page.tsx` (VS Code crée les dossiers tout seul), puis collez le code.
+Les fichiers `next.config.ts`, `src/app/layout.tsx`, `src/app/page.tsx` et `src/app/globals.css` existent déjà :
+**remplacez tout leur contenu**. Dans `.gitignore`, ajoutez la ligne `!.env.example` sous la ligne `.env*`.
+
+---
+
+## Étape 4 — Les variables d'environnement (`.env.local`)
+
+```powershell
+Copy-Item .env.example .env.local
+notepad .env.local
+```
+
+Remplissez :
+
+| Variable | Valeur |
+|---|---|
+| `SUPABASE_URL` | l'adresse du projet Supabase (étape 2) |
+| `SUPABASE_SECRET_KEY` | la clé secrète Supabase (étape 2) |
+| `BUSINESS_SLUG` | `maison-camelia` (ne changez pas pour la démo) |
+| `APP_URL` | `http://localhost:3000` |
+| `PRO_PASSWORD` | le mot de passe de l'espace pro, au choix |
+| `SESSION_SECRET` | une longue phrase aléatoire (voir ci-dessous) |
+| `CRON_SECRET` | un autre mot de passe, au choix |
+| `SMS_MODE` | `simulation` |
+
+Pour générer un `SESSION_SECRET` aléatoire :
+
+```powershell
+[Convert]::ToBase64String((1..48 | ForEach-Object { [byte](Get-Random -Maximum 256) }))
+```
+
+Enregistrez le fichier (Ctrl+S).
+
+---
+
+## Étape 5 — Lancer le site en local
+
+```powershell
+npm run dev
+```
+
+- Site public : <http://localhost:3000>
+- Espace pro : <http://localhost:3000/pro> (mot de passe = `PRO_PASSWORD`)
+- Pour arrêter : **Ctrl + C** dans PowerShell.
+- Après toute modification de `.env.local` : arrêtez (Ctrl+C) et relancez `npm run dev`.
+
+**Première fois** : espace pro → **Outils démo** → **Générer les données de démo**
+(crée des clients, 5 semaines de rendez-vous et un jour complet avec 2 personnes en liste d'attente).
+
+---
+
+## Étape 6 — Tester la démo de bout en bout
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Accueil → *Prendre rendez-vous* → *Coupe homme* | Les jours s'affichent ; dimanche, lundi et les jours fériés sont « Fermé » |
+| 2 | Regarder les horaires d'aujourd'hui | Aucun horaire passé, ni dans les 2 prochaines heures |
+| 3 | Choisir un horaire, saisir un nom et `06 39 98 12 34` → *Confirmer* | Écran « Rendez-vous confirmé ! » |
+| 4 | Retourner sur *Prendre rendez-vous*, même prestation et même jour | L'horaire réservé a disparu |
+| 5 | Ouvrir `/reserver` dans 2 onglets, choisir *Coupe homme* **avec Camille**, le même jour et le même horaire, valider dans l'un puis dans l'autre | Le 2ᵉ affiche « Désolé, ce créneau vient d'être pris » |
+| 6 | Saisir un téléphone faux (`01 02 03`) | « Ce numéro de téléphone ne semble pas valide » |
+| 7 | Espace pro → **Boîte SMS** | Le SMS de confirmation, avec son lien cliquable |
+| 8 | Cliquer le lien du SMS → *Je serai bien là*, puis *Annuler mon rendez-vous* | Présence confirmée, puis RDV annulé |
+| 9 | **Agenda** → ouvrir le jour « complet » (indiqué après la génération) → cliquer un RDV de Yanis → *Annuler* | « Rendez-vous annulé » |
+| 10 | **Boîte SMS** → filtre *Place libérée* → cliquer le lien → choisir un horaire | Le client en attente obtient la place |
+| 11 | Ouvrir un RDV à venir → *Déplacer* : choisir un jour → *Voir les horaires libres* → cliquer une heure | « Rendez-vous déplacé », SMS de déplacement |
+| 12 | **Fermetures & blocages** → bloquer Yanis demain de 12h à 14h | Le blocage apparaît en gris dans l'agenda ; ces horaires ne sont plus proposés |
+| 13 | **Rappels** → *Forcer : rappels pour demain* (2 fois) | 1ʳᵉ fois : « X rappels envoyés » ; 2ᵉ fois : « Aucun nouveau rappel » (jamais de doublon) |
+| 14 | **Tableau de bord** | RDV, remplissage, no-shows, chiffre d'affaires estimé, rappels envoyés |
+| 15 | Sur le tableau de bord, un RDV passé « Confirmé » → *Venu* ou *Absent* | Les statistiques de no-show se mettent à jour |
+
+Le scénario de démo conseillé pour un prospect (5 minutes) est dans **Outils démo**.
+
+---
+
+## Problèmes fréquents
+
+| Message | Solution |
+|---|---|
+| `La variable d'environnement ... est manquante` | Vérifiez `.env.local`, enregistrez, relancez `npm run dev` |
+| `Aucun commerce avec le slug "maison-camelia"` | Exécutez `supabase/02_salon_demo.sql` dans Supabase |
+| `Erreur base de données ... fetch failed` | Mauvaise `SUPABASE_URL`, ou projet Supabase en pause |
+| `Invalid API key` / `permission denied` | Mauvaise clé : prenez la clé **secrète** (pas la « publishable ») |
+| `Port 3000 is in use` | Un autre `npm run dev` tourne déjà : fermez l'autre fenêtre PowerShell |
+| `l'exécution de scripts est désactivée` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+
+---
+
+## Adapter à un vrai commerce
+
+- **Nom, adresse, prestations, prix, horaires, employés, fermetures** : copiez `supabase/02_salon_demo.sql`,
+  modifiez les valeurs, changez `v_slug`, exécutez-le dans Supabase, puis mettez le même slug dans `BUSINESS_SLUG`.
+- **Textes des SMS** : `src/lib/sms-templates.ts`.
+- **Couleurs** : `src/app/globals.css` (variables `--color-brand-...`).
+- **Règles** (pas de 15 min, délai de 2 h, 30 jours, heures des rappels) : colonnes de la table `businesses`.
+
+**Aucune mise en ligne (Vercel) ne doit être faite sans validation préalable.**

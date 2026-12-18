@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/rappels?type=veille", "schedule": "0 17 * * *" },
+    { "path": "/api/cron/rappels?type=jour", "schedule": "0 6 * * *" }
+  ]
+}
