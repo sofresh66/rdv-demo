@@ -228,7 +228,8 @@ SUPABASE_SECRET_KEY=sb_secret_a_remplacer
 # Le commerce affiché (doit correspondre au slug du fichier 02_salon_demo.sql)
 BUSINESS_SLUG=maison-camelia
 
-# Adresse du site (utilisée dans les liens des SMS)
+# Adresse du site (utilisée dans les liens des SMS).
+# En local : http://localhost:3000. Sur Vercel : NE PAS la renseigner (détectée automatiquement).
 APP_URL=http://localhost:3000
 
 # Mot de passe de l'espace pro (choisissez le vôtre)
@@ -680,8 +681,14 @@ export const env = {
   get businessSlug() {
     return required("BUSINESS_SLUG");
   },
+  // Adresse du site, utilisée dans les liens des SMS.
+  // Ordre : APP_URL si renseignée, sinon l'adresse fournie automatiquement
+  // par Vercel une fois en ligne, sinon l'adresse locale.
   get appUrl() {
-    return (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+    const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    return (
+      process.env.APP_URL || (vercel ? `https://${vercel}` : "http://localhost:3000")
+    ).replace(/\/$/, "");
   },
   get proPassword() {
     return required("PRO_PASSWORD");
@@ -5383,6 +5390,54 @@ Le scénario de démo conseillé pour un prospect (5 minutes) est dans **Outils 
 
 ---
 
+### Mise en ligne gratuite sur Vercel
+
+Le plan **Hobby** de Vercel est gratuit, mais réservé à un usage **personnel et non commercial** : parfait pour
+montrer la démo, à remplacer par le plan Pro (20 $/mois) dès qu'un client paie.
+
+**Prérequis :** l'étape 2 (base Supabase) est faite. Le site en ligne utilise la même base que votre PC.
+
+1. Allez sur **vercel.com** → *Sign Up* → **Continue with GitHub** (compte gratuit, plan *Hobby*).
+   Autorisez Vercel à accéder à GitHub.
+2. Bouton **Add New…** → **Project**. Dans *Import Git Repository*, choisissez **rdv-demo** → **Import**.
+   (Il n'apparaît pas ? Cliquez *Adjust GitHub App Permissions* et donnez l'accès au dépôt `rdv-demo`.)
+3. Écran *Configure Project* : laissez *Framework Preset* sur **Next.js** et *Root Directory* sur `./`.
+   Ouvrez **Environment Variables** et ajoutez ces 7 variables (*Key* à gauche, *Value* à droite) :
+
+   | Key | Value |
+   |---|---|
+   | `SUPABASE_URL` | la même que dans votre `.env.local` |
+   | `SUPABASE_SECRET_KEY` | la même que dans votre `.env.local` |
+   | `BUSINESS_SLUG` | `maison-camelia` |
+   | `PRO_PASSWORD` | **un vrai mot de passe** (le site est public !) |
+   | `SESSION_SECRET` | une nouvelle phrase aléatoire (commande PowerShell de l'étape 4) |
+   | `CRON_SECRET` | une autre phrase aléatoire (même commande) |
+   | `SMS_MODE` | `simulation` |
+
+   Astuce : vous pouvez coller tout le contenu de `.env.local` d'un coup dans le premier champ *Key*.
+   **Supprimez alors la ligne `APP_URL`** : en ligne, l'adresse est détectée automatiquement (sinon les liens des
+   SMS pointeraient vers `localhost`).
+4. Cliquez **Deploy**. Après 1 à 2 minutes : *Congratulations!* → **Continue to Dashboard**.
+   L'adresse du site s'affiche sous *Domains* (par exemple `rdv-demo-xxxx.vercel.app`).
+5. Testez : ouvrez cette adresse, puis `/pro` → **Outils démo** → **Générer les données de démo**.
+
+**Bon à savoir**
+
+- Chaque `git push` sur la branche `main` remet le site à jour automatiquement.
+- Les rappels partent seuls chaque jour (onglet **Settings → Cron Jobs** du projet Vercel) : vers 18 h–19 h pour la
+  veille et 7 h–8 h pour le jour même, heure de Paris (sur le plan gratuit, l'heure exacte peut varier dans l'heure).
+  Ces passages quotidiens sollicitent aussi la base, ce qui devrait éviter la mise en pause du projet Supabase gratuit.
+- Une variable modifiée dans Vercel ne s'applique qu'au déploiement suivant : onglet **Deployments** → **⋯** → **Redeploy**.
+- Pour retirer la démo d'Internet : **Settings → General → Delete Project**.
+
+| Problème en ligne | Solution |
+|---|---|
+| Page « Application error » | Onglet **Logs** du projet Vercel : le message indique la variable manquante ou la clé Supabase incorrecte |
+| Les liens des SMS pointent vers `localhost` | Supprimez la variable `APP_URL` dans Vercel, puis *Redeploy* |
+| Déploiement refusé à cause des « Cron Jobs » | Supprimez le fichier `vercel.json`, faites un `git push` : le site marche, seuls les rappels automatiques sont désactivés (les boutons de la page Rappels restent disponibles) |
+
+---
+
 ### Adapter à un vrai commerce
 
 - **Nom, adresse, prestations, prix, horaires, employés, fermetures** : copiez `supabase/02_salon_demo.sql`,
@@ -5391,7 +5446,6 @@ Le scénario de démo conseillé pour un prospect (5 minutes) est dans **Outils 
 - **Couleurs** : `src/app/globals.css` (variables `--color-brand-...`).
 - **Règles** (pas de 15 min, délai de 2 h, 30 jours, heures des rappels) : colonnes de la table `businesses`.
 
-**Aucune mise en ligne (Vercel) ne doit être faite sans validation préalable.**
 
 ---
 
